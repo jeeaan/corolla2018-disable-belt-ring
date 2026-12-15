@@ -1,0 +1,100 @@
+Informacao - Ring/estado do cinto do motorista - Toyota Corolla 2018
+Data/hora do registro: 2026-12-15 11:07:24 -03
+Operacao: somente leitura (nenhuma configuracao foi alterada)
+
+Comparacao entre a leitura com o cinto DESAFIVELADO (backup anterior)
+e a leitura com o cinto AFIVELADO (novas leituras):
+
+Bloco 21 A7 (Combination Meter 7C0):
+  Desafivelado: 61 A7 00 4F 00 A5 00 00
+  Afivelado:    61 A7 00 4F 00 A5 00 00
+  -> Nao mudou. Nao e possivel concluir que 0x00 indique "desativado" como o
+     guia do repositorio assume: o teste foi feito com o veiculo parado e
+     motor desligado, e o bipe do cinto so atua acima de 20 km/h. Portanto
+     nao houve bipe durante o teste para confirmar se estava ativo/inativo.
+
+Bloco 21 82 (Combination Meter 7C0):
+  Desafivelado: 61 82 58 C0 7F F2 07 F8
+  Afivelado:    61 82 58 20 7F F1 07 F8
+  Varias leituras seguidas com o cinto afivelado mantiveram:
+    61 82 58 20 7F F1/F2 07 F8/FC
+  -> O segundo byte de dados do 21 82 mudou de forma estavel de C0 para 20
+     ao afivelar o cinto.
+
+Outros blocos que variaram (01, 04, 33, 37, 41, E1 e bytes F1/F2, F8/FC
+do proprio 82) continuaram oscilando mesmo com o cinto afivelado, sendo
+valores dinamicos, nao a mudanca do cinto.
+
+Conclusao:
+- O teste foi realizado com o veiculo PARADO e o MOTOR DESLIGADO.
+  O bipe do cinto so soa com o veiculo acima de 20 km/h, entao nao havia
+  bipe tocando durante as leituras e nao foi possivel observar se o bipe
+  esta habilitado ou desabilitado.
+- O estado do cinto do motorista aparece no bloco 21 82:
+    desafivelado = C0 (segundo byte de dados)
+    afivelado     = 20 (segundo byte de dados)
+- O 21 A7 (byte 0x00) nao serviu para identificar o estado "desativado"
+  do bipe neste veiculo; a premissa do guia continua NAO verificada, e nao
+  refutada, pelas leituras feitas em veiculo parado.
+- Nao e possivel concluir que o ring/buzzer estava ativo no momento do teste.
+
+Nenhum comando de escrita/gravacao foi enviado ao veiculo.
+
+===============================================================================
+PESQUISA NA INTERNET (correlacao com o que foi lido no veiculo)
+===============================================================================
+
+1. Bloco documentado para o buzzer do cinto: Combination Meter 7C0, DID 21 A7
+   - OBDb (Toyota-Corolla) / Pelican:
+       http://github.com/OBDb/Toyota-Corolla (signalsets/v3/default.json)
+       https://pelican.clutch.engineering/cars/toyota/corolla/parameters
+     7C0.7C8.21A7 = "Seat belt beep, driver" (bit 0/MSB),
+     "Seat belt beep, passenger" (bit 1/MSB) e "reminder" (bit 2/MSB);
+     exemplo de resposta publico: 61 A7 C0.
+     OBS: neste Corolla 2018 a resposta real e 61 A7 00 4F 00 A5 00 00
+     (8 bytes de dados), sem mudanca entre cinto desafivelado e afivelado.
+     O teste foi feito com o veiculo parado e o motor desligado; como o bipe
+     so atua acima de 20 km/h, nao foi possivel confirmar se o bipe esta
+     ativo ou desativado. A premissa do guia (byte 0x00 = bipe desativado)
+     permanece NAO verificada, e a interpretacao dos demais bytes do 21 A7
+     nao esta documentada.
+   - Outros sinais de cinto documentados em tabelas publicas:
+     * 7C0 21 12, bit 8 = "P-seatbelt buckle SW" (OBDb/Pelican).
+     * 780 21 04 = "Buckle switch, right side" / "left side" (OBDb).
+     * 7C0 22 11 01, bits 9 e 10 = "Driver Buckle Switch" e
+       "Passenger Buckle Switch" (projeto 4piu/toyota-telemetry-XA50,
+       https://raw.githubusercontent.com/4piu/toyota-telemetry-XA50/main/signals.csv).
+     * 7C0 22 20 41, bit 9 = "Driver Seatbelt Warning Buzzer Function"
+       (0=OFF, 1=ON) e 7C0 22 29 11, bits 29/30 = avisos de cinto
+       motorista/passageiro (mesmo projeto 4piu).
+   - Manual de servico Toyota / GTS (paginas tcorollacross.com e jdmfsm.info):
+     a customizacao "Driver Seatbelt Warning Buzzer Function" / "Driver Side
+     Seatbelt Warning Buzzer" fica no "Combination meter assembly", padrao ON,
+     opcoes $00:OFF / $01:ON, atuando para velocidade >= 20 km/h.
+     Fontes:
+       https://www.tcorollacross.com/customize_parameters-7538.html
+       https://www.tcorollacross.com/data_list_active_test-7541.html
+       https://www.jdmfsm.info/Auto/Japan/Toyota/Corolla/E170%20Corolla%20Auris%20(2012-2019)/...RM10000000121SE.html
+     Isso aponta o Combination Meter (7C0) e o DID 21 A7 como o bloco
+     oficial/mais bem documentado para o buzzer do cinto do motorista.
+
+2. Bloco que mudou de fato com o cinto neste carro: 7C0, DID 21 82
+   - Nao foi encontrada documentacao oficial Toyota/GTS nem entrada publica
+     (OBDb/Pelican, 4piu, manuais de servico) que relacione 7C0 21 82 ou
+     "2182"/"DID 82" ao ring/buzzer ou ao estado do cinto.
+   - Buscas especificas por "21 82", "2182", "DID 82" em Combination Meter
+     Toyota nao retornaram correspondencia conclusiva.
+
+3. Resumo da correlacao:
+   - Documentado (buzzer/customizacao): Combination Meter 7C0, DID 21 A7
+     ("Driver Seatbelt Warning Buzzer Function"), porem com leitura neste
+     veiculo divergente do exemplo publico e sem variacao com o cinto.
+   - Empirico (estado do cinto que mudou estavel, com veiculo parado e motor
+     desligado): Combination Meter 7C0, DID 21 82, 2o byte de dados C0
+     (desafivelado) -> 20 (afivelado). Isso reflete o estado do cinto/buckle,
+     nao havendo confirmacao de que seja a configuracao do buzzer.
+   - Nao e possivel afirmar oficialmente que 21 82 seja o bloco de
+     configuracao do ring com base apenas nas fontes publicas consultadas;
+     apenas que e o bloco que variou com o cinto neste veiculo.
+
+Nenhum comando de escrita/gravacao foi enviado ao veiculo.

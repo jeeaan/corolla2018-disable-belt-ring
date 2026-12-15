@@ -30,12 +30,26 @@ BIT_MOTORISTA = 0x80
 BIT_PASSAGEIRO = 0x40
 
 
-def enviar(ser, cmd, espera=0.4):
+def ler_ate_prompt(ser, timeout=1.5):
+    """Le a resposta do ELM327 ate o prompt '>' (ou ate estourar o timeout)."""
+    fim = time.monotonic() + timeout
+    dados = bytearray()
+    while time.monotonic() < fim:
+        n = ser.in_waiting
+        if n:
+            dados.extend(ser.read(n))
+            if b">" in dados:
+                break
+        else:
+            time.sleep(0.05)
+    return dados.decode(errors="ignore")
+
+
+def enviar(ser, cmd, espera=1.5):
     """Envia um comando ao ELM327 e devolve a resposta como texto."""
     ser.reset_input_buffer()
     ser.write((cmd + "\r").encode())
-    time.sleep(espera)
-    resp = ser.read_all().decode(errors="ignore")
+    resp = ler_ate_prompt(ser, espera)
     resp = resp.replace("\r", " ").replace("\n", " ").strip()
     print(f"  > {cmd:<10} | {resp or '(sem resposta)'}")
     return resp
@@ -59,7 +73,7 @@ def extrair_byte(resp, marca="61A7"):
 
 def inicializar(ser):
     print("--- Inicializando ELM327 ---")
-    atz = enviar(ser, "ATZ", espera=1.0)
+    atz = enviar(ser, "ATZ", espera=3.0)
     if "ELM" not in atz.upper():
         print("Aviso: resposta inesperada do ELM327. Verifique o pareamento.")
     enviar(ser, "ATE0")   # desativa eco
@@ -73,7 +87,7 @@ def inicializar(ser):
 
 
 def ler_config(ser):
-    resp = enviar(ser, "21 A7", espera=0.6)
+    resp = enviar(ser, "21 A7", espera=2.0)
     return extrair_byte(resp), resp
 
 
@@ -130,7 +144,7 @@ def alterar(ser, bit, nome, ligar):
     if input(f"{acao} o ring do {nome}? (s/N): ").strip().lower() != "s":
         print("Operacao cancelada.")
         return
-    res = enviar(ser, f"3B A7 {novo:02X}", espera=0.6)
+    res = enviar(ser, f"3B A7 {novo:02X}", espera=2.0)
     if "7BA7" in _compacto(res):
         print("Gravacao confirmada (7B A7).")
         mostrar_status(ser)
@@ -151,30 +165,51 @@ def menu():
 
 def main():
     print("Lembrete: ignicao em ON (painel aceso) e motor desligado.")
+    ser = None
     try:
-        with serial.Serial(PORTA, BAUD, timeout=2) as ser:
-            if not inicializar(ser):
-                return 1
-            while True:
-                op = menu()
-                if op == "1":
-                    fazer_backup(ser)
-                elif op == "2":
-                    alterar(ser, BIT_MOTORISTA, "motorista", ligar=False)
-                elif op == "3":
-                    alterar(ser, BIT_PASSAGEIRO, "passageiro", ligar=False)
-                elif op == "4":
-                    alterar(ser, BIT_MOTORISTA, "motorista", ligar=True)
-                elif op == "5":
-                    alterar(ser, BIT_PASSAGEIRO, "passageiro", ligar=True)
-                elif op == "0":
-                    print("Saindo. Lembre-se de liberar a porta: sudo rfcomm release 0")
+        # A porta rfcomm pode falhar na primeira conexao Bluetooth (EIO).
+        # Tenta reabrir algumas vezes antes de desistir.
+        for tentativa in range(1, 4):
+            try:
+                ser = serial.Serial(PORTA, BAUD, timeout=2)
+                if inicializar(ser):
                     break
-                else:
-                    print("Opcao invalida.")
-    except serial.SerialException as e:
-        print(f"Erro ao acessar {PORTA}: {e}")
+                ser.close()
+                return 1
+            except (serial.SerialException, OSError) as e:
+                if ser is not None:
+                    ser.close()
+                    ser = None
+                print(f"Falha na tentativa {tentativa}/3: {e}")
+                if tentativa < 3:
+                    print("Reabrindo a conexao Bluetooth...")
+                    time.sleep(2)
+        if ser is None:
+            return 1
+        while True:
+            op = menu()
+            if op == "1":
+                fazer_backup(ser)
+            elif op == "2":
+                alterar(ser, BIT_MOTORISTA, "motorista", ligar=False)
+            elif op == "3":
+                alterar(ser, BIT_PASSAGEIRO, "passageiro", ligar=False)
+            elif op == "4":
+                alterar(ser, BIT_MOTORISTA, "motorista", ligar=True)
+            elif op == "5":
+                alterar(ser, BIT_PASSAGEIRO, "passageiro", ligar=True)
+            elif op == "0":
+                print("Saindo. Lembre-se de liberar a porta: sudo rfcomm release 0")
+                break
+            else:
+                print("Opcao invalida.")
+    except (serial.SerialException, OSError) as e:
+        print(f"Erro de comunicacao em {PORTA}: {e}")
+        print("A conexao Bluetooth caiu. Rode o script novamente (a porta rfcomm reconecta sozinha).")
         return 1
+    finally:
+        if ser is not None:
+            ser.close()
     return 0
 
 

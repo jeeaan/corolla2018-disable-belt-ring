@@ -1,0 +1,8 @@
+Backup - Bipe do cinto - Toyota Corolla 2018
+Data/hora: 2026-12-15 10:32:10
+
+Byte de configuracao: 0x00 (00000000)
+  Motorista : desativado
+  Passageiro: desativado
+
+Resposta bruta do ELM327 (21 A7): 008  0: 61 A7 00 4F 00 A5  1: 00 00 00 00 00 00 00   >
