@@ -1,0 +1,8 @@
+Captura encerrada e arquivo salvo com sucesso.
+- CSV: /home/naej/workspace/corolla2018-disable-belt-ring/log_cinto_em_movimento_2026-12-16_14-36-35.csv
+- Log bruto: /home/naej/workspace/corolla2018-disable-belt-ring/log_cinto_em_movimento_2026-12-16_14-36-35.raw.txt
+- Registro: 14:36:39 até 14:54:41 (minuto 0 a 18)
+- Amostras: 1.059 linhas, sendo 1.032 válidas
+- Última leitura válida: 14:54:20 (as 27 linhas finais falharam provavelmente porque o veículo foi desligado)
+- Tamanho do CSV: 156.675 bytes
+Arquivo íntegro e gravado. Agora é só me informar os minutos/horários em que você colocou e tirou o cinto.

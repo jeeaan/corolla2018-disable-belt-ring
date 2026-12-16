@@ -98,3 +98,70 @@ PESQUISA NA INTERNET (correlacao com o que foi lido no veiculo)
      apenas que e o bloco que variou com o cinto neste veiculo.
 
 Nenhum comando de escrita/gravacao foi enviado ao veiculo.
+
+===============================================================================
+ATUALIZACAO 2026-12-16 (testes adicionais; operacao somente leitura)
+===============================================================================
+
+IMPORTANTE - REVISAO DO QUE SE ACREDITAVA SER O "PAINEL 7C0":
+Os testes de 16/12 revelaram que o adaptador ELM327 v2.1 clone NAO honra o
+comando ATSH (selecao de cabecalho fisico). Evidencias:
+  - ATSH 7AA (endereco inexistente) + 0100 -> resposta 7E8 06 41 00 BE 1F A8 13
+    (ou seja, o pedido saiu funcional em 7DF e o ECM respondeu).
+  - ATSH 7E0 / 7E1 / 7E2 / 7C0 + 21A7 -> todos retornaram o MESMO bloco
+    61 A7 00 4F 00 A5 00 00, sempre com cabecalho 7E8 (ECM).
+  - ATSH 7C0 + 2112 -> identico (61 bytes) ao lido com ATSH 7E0.
+  - ATSH 7AA + 21A7 -> tambem retornou a resposta 7E8.
+Conclusao: TODAS as leituras de servico 21 feitas ate aqui (inclusive o backup
+de 15/12 e os logs de 16/12) sao do ECM (0x7E0 / resposta 0x7E8), obtidas por
+enderecamento funcional 7DF - NAO do Combination Meter 0x7C0.
+O ELM327 clone trava ("NO DATA" em tudo) apos alguns erros de envio e so volta
+com ATZ; e fica "busy" por ~20-30 s entre sessoes RFCOMM.
+
+1) Testes de 16/12 (somente leitura) - resumo do que foi feito:
+   a) Log continuo (15:45:55-15:48:54) de 13 DIDs (2121/2100/2101/2104/2111/
+      2112/2113/2133/2137/2141/2182/21A7/21E1) com o usuario colocando e
+      tirando o cinto (eventos: 15:46:54 C, 15:47:08 T, 15:47:27 C,
+      15:47:45 T, 15:48:08 C).
+      Arquivo: log_cinto_candidatos_2026-12-16_15-45-33.csv
+      Resultado: 21 12 (61 bytes) 100% constante nos 5 eventos; 21 00, 21 11,
+      21 13, 21 33, 21 A7 constantes; 21 01/04/37/41/82/E1 variaram apenas
+      como contadores/valores dinamicos, sem correlacao com o cinto.
+   b) Varredura completa dos 256 DIDs (21 00..21 FF): respondem 58 DIDs
+      (00 01 03 04 05 06 10 11 12 13 14 15 16 17 18 19 20 21 23 25 26 33 37 39
+      3A 3C 40 41 44 45 51 52 54 55 60 80 81 82 83 85 A0 A1 A4 A7 A8 AC AD B1
+      B5 C0 C1 C2 C9 D1 E0 E1 E2 E3) - mesma lista do backup.
+      Arquivos: /tmp/opencode/scan_A_cinto_colocado.txt (cinto colocado) e
+      /tmp/opencode/scan_B_cinto_tirado.txt (cinto tirado).
+      Diferenca A x B: apenas DIDs 01, 04, 33, 37, 41, 51, E1 - todos
+      contadores/valores que andam sozinhos:
+        01 b9 (6C->6B), b27 (F0->BF) decrescentes
+        04 b3 (92->60) valor decaindo
+        33 b4 (8C->8B) contador
+        37 b2-b3 contador 16 bits (AE9E->ADA1->ACA2)
+        41 b10 contagem regressiva (94->6C)
+        51 b16 oscila 06<->0A aleatoriamente (nao segue o cinto)
+        E1 b8/b9 contadores
+   c) Log de alternancia (~3 min, 8 toggles do cinto) de 10 DIDs:
+      log_cinto_toggle_2026-12-16_15-53-13.csv
+      Resultado: nenhum byte/bit com onda quadrada acompanhando o cinto; apenas
+      contadores e oscilacao ruidosa do 51 b16.
+
+2) Conclusao desta rodada:
+   - Nos DIDs de servico 21 do ECM (0x7E0) lidos ate aqui, NAO existe byte/bit
+     que reflita o estado do cinto do motorista (nem o bipe).
+   - 21 12 = 61 12 00 03 00 00 ... (61 bytes) constante: nao serve como
+     "P-seatbelt buckle SW" neste carro.
+   - 21 A7 = 61 A7 00 4F 00 A5 00 00 constante; nao e estado do cinto.
+   - 21 82 varia continuamente (contador/dados dinamicos), nao e o cinto.
+   - A premissa de que estavamos lendo o Combination Meter 7C0 estava ERRADA:
+     era o ECM via 7DF (cabecalho funcional) por limitacao do adaptador clone.
+
+3) Limitacao/necessidade para continuar:
+   - Para ler o Combination Meter (7C0) de verdade e preciso um adaptador que
+     respeite ATSH (cabecalho fisico) - o ELM327 v2.1 atual ignora ATSH.
+   - Depois disso, refazer com 7C0: 21 12, 21 A7, 21 82, 21 11 01 (NRC 0x11 no
+     ECM = servico 22 nao suportado), 780 21 04 ("Buckle switch left/right"
+     na base OBDb) e 7B0 21 3D bit3 ("Buzzer" na base OBDb).
+
+Nenhum comando de escrita/gravacao foi enviado ao veiculo em nenhum momento.
